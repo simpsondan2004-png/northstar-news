@@ -1,0 +1,36 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{6B7CB459-AA7A-4BC9-B939-1EA4F929227C}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Northstar.Api", "src\Northstar.Api\Northstar.Api.csproj", "{1A278951-F33C-4049-A35A-0A6C970C0D85}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{4AC96528-CDB0-42CD-9F28-1EDE1C958261}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Northstar.Tests", "tests\Northstar.Tests\Northstar.Tests.csproj", "{695B8F47-7725-43F2-AB41-898B11CC243A}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{1A278951-F33C-4049-A35A-0A6C970C0D85}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1A278951-F33C-4049-A35A-0A6C970C0D85}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1A278951-F33C-4049-A35A-0A6C970C0D85}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1A278951-F33C-4049-A35A-0A6C970C0D85}.Release|Any CPU.Build.0 = Release|Any CPU
+		{695B8F47-7725-43F2-AB41-898B11CC243A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{695B8F47-7725-43F2-AB41-898B11CC243A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{695B8F47-7725-43F2-AB41-898B11CC243A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{695B8F47-7725-43F2-AB41-898B11CC243A}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{1A278951-F33C-4049-A35A-0A6C970C0D85} = {6B7CB459-AA7A-4BC9-B939-1EA4F929227C}
+		{695B8F47-7725-43F2-AB41-898B11CC243A} = {4AC96528-CDB0-42CD-9F28-1EDE1C958261}
+	EndGlobalSection
+EndGlobal

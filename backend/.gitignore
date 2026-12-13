@@ -1,0 +1,11 @@
+bin/
+obj/
+*.user
+.vs/
+TestResults/
+.idea/
+*.swp
+.env
+appsettings.*.local.json
+coverage*/
+*.DotSettings.user

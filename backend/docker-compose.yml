@@ -1,0 +1,21 @@
+# Dev-only Postgres. Credentials are not secrets; do not reuse in production.
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: northstar
+      POSTGRES_USER: northstar
+      POSTGRES_PASSWORD: northstar
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - northstar-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U northstar -d northstar"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  northstar-pgdata:

@@ -167,7 +167,7 @@ const time = t => t ? new Date(t).toISOString().slice(0, 16).replace('T', ' ') +
 const link = (a, text) => `<a href="${esc(a.url)}" rel="noopener noreferrer" target="_blank">${esc(text)}</a>`;
 const feedOf = a => FEEDS.find(f => f.name === a.publisher) || { type: 'secondary' };
 const placeLinks = c => c.places.slice(0, 4).map(([k]) => `<a href="/geo/${k}">${esc(geo.get(k).name)}</a>`).join(', ');
-const card = (c, big) => `
+let card = (c, big) => `
   <article class="${big ? 'lead' : ''}">
     ${editorialImage(c)}
     <h3>
@@ -506,7 +506,7 @@ footer {
 }
 `;
 
-const page = (title, body, refresh) => `
+let page = (title, body, refresh) => `
 <!doctype html>
 <html lang="en">
 <head>
