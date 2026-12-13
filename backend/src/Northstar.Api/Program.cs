@@ -21,6 +21,8 @@ using Northstar.Api.Ingestion;
 using Northstar.Api.Stories;
 
 var builder = WebApplication.CreateBuilder(args);
+// OpenTelemetry + /health and /alive (Development only); telemetry is exported only when OTEL_EXPORTER_OTLP_ENDPOINT is set.
+builder.AddServiceDefaults();
 
 var connectionString = builder.Configuration.GetConnectionString("Northstar");
 if (string.IsNullOrWhiteSpace(connectionString))
@@ -267,6 +269,7 @@ app.UseAuthorization();
 app.UseRateLimiter();
 
 if (app.Environment.IsDevelopment()) app.MapOpenApi();
+app.MapDefaultEndpoints();
 app.MapHealthEndpoints();
 app.MapStoryEndpoints();
 app.MapGeoEndpoints();

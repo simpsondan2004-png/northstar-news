@@ -21,6 +21,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Northstar.ServiceDefaults\Northstar.ServiceDefaults.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Content Include="seed\m49.csv" CopyToOutputDirectory="PreserveNewest" />
     <Content Update="seed\feeds.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

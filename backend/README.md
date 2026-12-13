@@ -38,6 +38,21 @@ dotnet run --project src/Northstar.Api
 
 To enable the Claude overview locally, set a key with user-secrets (see [Configuration](#5-configuration-reference)).
 
+### Running everything with Aspire
+
+`src/Northstar.AppHost` starts the whole dev stack and opens the Aspire dashboard (logs, traces, metrics, resource health):
+
+```sh
+dotnet run --project src/Northstar.AppHost                       # https dashboard (needs a trusted dev cert)
+dotnet run --project src/Northstar.AppHost --launch-profile http # plain-http dashboard
+```
+
+- **postgres**: PostgreSQL 17 in a persistent container with the `northstar-aspire-pgdata` volume. It is separate from the `docker compose` database, so it starts empty and the API seeds it. Aspire generates the password and stores it in the AppHost's user-secrets. The container keeps running after the AppHost stops; remove it from Docker when you no longer need it.
+- **api**: `Northstar.Api` on `http://localhost:5140`. It starts once the database is ready, and Aspire injects `ConnectionStrings__northstar`, which overrides the value in `appsettings.Development.json`. It still runs in Development, so its own user-secrets (such as `Anthropic:ApiKey`) apply.
+- **frontend**: the Vite dev server in `../frontend`. Aspire runs `npm install` and points the `/api` proxy at the API through `NORTHSTAR_API`. Its URL is shown in the dashboard.
+
+`src/Northstar.ServiceDefaults` adds OpenTelemetry (ASP.NET Core, HttpClient, runtime and Npgsql spans) plus `/health` and `/alive` endpoints (Development only). Telemetry is exported only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, which Aspire does. The template's standard HTTP resilience handler is left out on purpose, because the feed, Wikimedia and Anthropic clients enforce their own timeouts and retries.
+
 ## 4. One-time import of the Node JSON data
 
 The Node app stores state in `../Northstar/northstar-data.json` (articles) and `../Northstar/northstar-images.json` (image cache). Import them once into PostgreSQL:
