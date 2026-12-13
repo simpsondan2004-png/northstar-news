@@ -12,7 +12,8 @@ public static class GeoEndpoints
         {
             var snap = await cache.GetAsync(db, ct);
             return Results.Ok(snap.Roots.Select(r => Tree(snap, r)).ToList());
-        });
+        })
+            .Produces<List<GeoNodeDto>>();
 
         app.MapGet("/api/geo/{code:int}", async (int code, StoryQueries queries, CancellationToken ct) =>
         {
@@ -20,7 +21,9 @@ public static class GeoEndpoints
             return area is null
                 ? Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Unknown geo code")
                 : Results.Ok(area);
-        });
+        })
+            .Produces<GeoAreaDto>()
+            .ProducesProblem(StatusCodes.Status404NotFound);
 
         return app;
     }

@@ -17,7 +17,8 @@ public static class StoryEndpoints
     public static IEndpointRouteBuilder MapStoryEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapGet("/api/front", async (StoryQueries queries, CancellationToken ct) =>
-            Results.Ok(await queries.FrontAsync(ct)));
+            Results.Ok(await queries.FrontAsync(ct)))
+            .Produces<FrontDto>();
 
         app.MapGet("/api/stories", async (StoryQueries queries, int? geo, string? q, string? limit, CancellationToken ct) =>
         {
@@ -27,7 +28,10 @@ public static class StoryEndpoints
             return list is null
                 ? Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Unknown geo code")
                 : Results.Ok(list);
-        });
+        })
+            .Produces<StoryListDto>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound);
 
         app.MapGet("/api/stories/{id}", async (string id, StoryQueries queries, CancellationToken ct) =>
         {
@@ -37,7 +41,10 @@ public static class StoryEndpoints
             return story is null
                 ? Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Story not found")
                 : Results.Ok(story);
-        });
+        })
+            .Produces<StoryDetailDto>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound);
 
         // Anonymous, like the Node version. CsrfGuard still requires X-Northstar-Client on this POST.
         app.MapPost("/api/stories/{id}/overview", async (string id, HttpContext http, OverviewService overview, CancellationToken ct) =>
@@ -66,7 +73,14 @@ public static class StoryEndpoints
             {
                 return Results.Problem(statusCode: StatusCodes.Status502BadGateway, title: "Analysis failed", detail: ex.Message);
             }
-        }).RequireRateLimiting("overview");
+        })
+            .Produces<OverviewDto>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status502BadGateway)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .RequireRateLimiting("overview");
 
         return app;
     }

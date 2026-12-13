@@ -33,7 +33,9 @@ public static class HealthEndpoints
             {
                 return Results.Json(new HealthDto("unavailable", false, 0, 0, 0, []), statusCode: StatusCodes.Status503ServiceUnavailable);
             }
-        });
+        })
+            .Produces<HealthDto>()
+            .Produces<HealthDto>(StatusCodes.Status503ServiceUnavailable);
 
         return app;
     }
