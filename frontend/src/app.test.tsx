@@ -49,11 +49,31 @@ describe('front page', () => {
   it('renders the just-in banner, sections and region links', async () => {
     renderAt('/')
     expect(await screen.findByRole('heading', { name: 'Lead story one' })).toBeInTheDocument()
-    expect(screen.getByText('Just in:').closest('.tick')).toHaveTextContent('Just in story')
+    expect(screen.getByText('Just in').closest('.tick')).toHaveTextContent('Just in story')
     expect(screen.getByText('No story matched across publications yet.')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Lonely story' })).toBeInTheDocument()
     expect(await screen.findByRole('link', { name: 'Europe' })).toHaveAttribute('href', '/geo/150')
     expect(document.title).toBe('Front page | NORTHSTAR')
+  })
+
+  it('shows coverage by leaning on each card', async () => {
+    renderAt('/')
+    const lead = (await screen.findByRole('heading', { name: 'Lead story one' })).closest('article')!
+    expect(within(lead).getByRole('img', { name: /leaning/ })).toHaveAccessibleName(
+      'Coverage by publication leaning: 1 Left, 1 Centre, 1 Unrated.',
+    )
+    expect(within(lead).getByText('3 publications')).toBeInTheDocument()
+    const unrated = screen.getByRole('heading', { name: 'Lead story two' }).closest('article')!
+    expect(within(unrated).getByRole('img', { name: /leaning/ })).toHaveAccessibleName(
+      'Coverage by publication leaning: leaning not rated for these publications.',
+    )
+  })
+
+  it('marks the current section in the navigation', async () => {
+    renderAt('/')
+    const nav = screen.getByRole('navigation', { name: 'Main' })
+    expect(within(nav).getByRole('link', { name: 'Front page' })).toHaveAttribute('aria-current', 'page')
+    expect(within(nav).getByRole('link', { name: 'World' })).not.toHaveAttribute('aria-current')
   })
 
   it('shows an error with retry when the API is down', async () => {
@@ -74,6 +94,28 @@ describe('story page', () => {
     expect(screen.getByText(/Photograph: Jane Doe/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'CC BY-SA 4.0' })).toBeInTheDocument()
     expect(screen.getByText('An original source has not been independently identified.')).toBeInTheDocument()
+  })
+
+  it('filters headlines by publication leaning', async () => {
+    server.use(
+      http.get('*/api/stories/:id', () =>
+        HttpResponse.json({ ...story, items: [{ ...story.items[0], lean: 'Left' }, story.items[1]] }),
+      ),
+    )
+    renderAt(`/story/${story.id}`)
+    const headlines = (await screen.findByRole('heading', { name: 'Headlines side by side' })).closest('section')!
+    const tabs = within(headlines).getByRole('group', { name: /Filter headlines/ })
+    expect(within(tabs).getByRole('button', { name: /All/ })).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(within(tabs).getByRole('button', { name: /Left/ }))
+    expect(within(tabs).getByRole('button', { name: /Left/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(headlines).getByRole('link', { name: 'Blast rips through factory' })).toBeInTheDocument()
+    expect(within(headlines).queryByRole('link', { name: 'Factory explosion kills several' })).not.toBeInTheDocument()
+  })
+
+  it('hides lean filters when every headline shares one leaning', async () => {
+    renderAt(`/story/${story.id}`)
+    await screen.findByRole('heading', { name: 'Headlines side by side' })
+    expect(screen.queryByRole('group', { name: /Filter headlines/ })).not.toBeInTheDocument()
   })
 
   it('explains a missing story', async () => {

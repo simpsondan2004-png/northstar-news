@@ -54,8 +54,8 @@ public sealed partial class WikimediaImageService(
             cts.CancelAfter(TimeSpan.FromSeconds(20));
             var qs = new Dictionary<string, string>
             {
-                ["action"] = "query", ["generator"] = "search", ["gsrsearch"] = query, ["gsrnamespace"] = "6", ["gsrlimit"] = "8",
-                ["prop"] = "imageinfo", ["iiprop"] = "url|extmetadata", ["iiurlwidth"] = "1200", ["format"] = "json", ["formatversion"] = "2",
+                ["action"] = "query", ["generator"] = "search", ["gsrsearch"] = query + " filetype:bitmap", ["gsrnamespace"] = "6", ["gsrlimit"] = "8",
+                ["prop"] = "imageinfo", ["iiprop"] = "url|mime|extmetadata", ["iiurlwidth"] = "1200", ["format"] = "json", ["formatversion"] = "2",
             };
             var url = "https://commons.wikimedia.org/w/api.php?" +
                       string.Join('&', qs.Select(kv => $"{kv.Key}={Uri.EscapeDataString(kv.Value).Replace("%20", "+")}"));
@@ -98,6 +98,9 @@ public sealed partial class WikimediaImageService(
         {
             if (!page.TryGetProperty("imageinfo", out var ii) || ii.ValueKind != JsonValueKind.Array || ii.GetArrayLength() == 0) continue;
             var info = ii[0];
+            // Photos only: Commons also holds PDFs/DjVu/SVG whose "thumbnails" are page scans of unrelated documents.
+            var mime = Str(info, "mime");
+            if (mime.Length > 0 && mime is not ("image/jpeg" or "image/png" or "image/webp")) continue;
             var thumb = Str(info, "thumburl");
             var desc = Str(info, "descriptionurl");
             if (thumb.Length == 0 || desc.Length == 0) continue;

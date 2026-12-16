@@ -1,6 +1,11 @@
-import type { FrontDto, GeoAreaDto, GeoNodeDto, StoryCard, StoryDetailDto } from '../api/types'
+import type { FrontDto, GeoAreaDto, GeoNodeDto, LeanCountDto, StoryCard, StoryDetailDto } from '../api/types'
 
-export const card = (id: string, title: string, publishers = 1): StoryCard => ({
+export const card = (
+  id: string,
+  title: string,
+  publishers = 1,
+  leans: LeanCountDto[] = [{ lean: 'Unrated', publications: publishers }],
+): StoryCard => ({
   id,
   title,
   summary: `${title} summary`,
@@ -8,11 +13,19 @@ export const card = (id: string, title: string, publishers = 1): StoryCard => ({
   publishers,
   places: [{ code: 826, name: 'United Kingdom' }],
   image: null,
+  leans,
 })
 
 export const front: FrontDto = {
   justIn: card('aaaaaaaaaaa1', 'Just in story'),
-  lead: [card('aaaaaaaaaaa2', 'Lead story one', 3), card('aaaaaaaaaaa3', 'Lead story two', 2)],
+  lead: [
+    card('aaaaaaaaaaa2', 'Lead story one', 3, [
+      { lean: 'Left', publications: 1 },
+      { lean: 'Centre', publications: 1 },
+      { lean: 'Unrated', publications: 1 },
+    ]),
+    card('aaaaaaaaaaa3', 'Lead story two', 2),
+  ],
   latest: [card('aaaaaaaaaaa4', 'Latest story')],
   mostCovered: [],
   limitedCoverage: [card('aaaaaaaaaaa5', 'Lonely story')],

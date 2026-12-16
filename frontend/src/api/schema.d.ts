@@ -1233,6 +1233,11 @@ export interface components {
             isEmailConfirmed: boolean;
         };
         JsonElement: unknown;
+        LeanCountDto: {
+            lean: string;
+            /** Format: int32 */
+            publications: number | string;
+        };
         LeanGroupDto: {
             lean: string;
             /** Format: int32 */
@@ -1313,6 +1318,7 @@ export interface components {
             publishers: number | string;
             places: components["schemas"]["PlaceRef"][];
             image: null | components["schemas"]["ImageDto"];
+            leans: components["schemas"]["LeanCountDto"][];
         };
         StoryDetailDto: {
             id: string;

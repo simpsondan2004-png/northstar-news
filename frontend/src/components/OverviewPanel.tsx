@@ -62,18 +62,17 @@ export function OverviewPanel({ story }: { story: StoryDetailDto }) {
           {points.map((p, i) => (
             <li key={i}>
               {p.text}{' '}
-              <small>
+              <span className="chips">
                 {p.refs.map((r, j) => (
-                  <span key={j}>
-                    {j > 0 && ', '}
+                  <span key={j} className="chip">
                     <ExternalLink href={r.url}>{r.publisher}</ExternalLink>
                   </span>
                 ))}
-              </small>
+              </span>
             </li>
           ))}
         </ul>
-        <p>
+        <p className="note">
           <small>
             AI-generated from headlines and feed summaries only, not full articles. Not human reviewed. Check the
             linked sources.

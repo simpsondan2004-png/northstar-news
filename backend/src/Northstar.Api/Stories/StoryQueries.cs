@@ -215,6 +215,7 @@ public sealed class StoryQueries(NorthstarDbContext db, GeoCache geo, OverviewSe
             .ToListAsync(ct);
 
         var places = await LoadPlacesAsync(ids, ct);
+        var leans = await LoadLeanCountsAsync(ids, ct);
         var hashes = rows.Where(r => r.ImageQueryHash is not null).Select(r => r.ImageQueryHash!).Distinct(StringComparer.Ordinal).ToList();
         var images = await LoadImagesAsync(hashes, ct);
 
@@ -224,9 +225,27 @@ public sealed class StoryQueries(NorthstarDbContext db, GeoCache geo, OverviewSe
                 ? p.Take(4).Select(x => new PlaceRef(x.Code, x.Name)).ToList()
                 : new List<PlaceRef>();
             var image = r.ImageQueryHash is { } h && images.TryGetValue(h, out var img) ? img : null;
-            result[r.Id] = new StoryCard(r.Id, r.LeadTitle ?? "", r.LeadSummary ?? "", r.LastAt, r.PublisherCount, refs, image);
+            var lean = leans.TryGetValue(r.Id, out var l) ? l : new List<LeanCountDto>();
+            result[r.Id] = new StoryCard(r.Id, r.LeadTitle ?? "", r.LeadSummary ?? "", r.LastAt, r.PublisherCount, refs, image, lean);
         }
         return result;
+    }
+
+    /// <summary>Distinct publishers per leaning for each story, bucketed exactly as DetailAsync does.</summary>
+    private async Task<Dictionary<string, List<LeanCountDto>>> LoadLeanCountsAsync(IReadOnlyCollection<string> ids, CancellationToken ct)
+    {
+        var rows = await db.StoryArticles.AsNoTracking().Where(sa => ids.Contains(sa.StoryId))
+            .Select(sa => new { sa.StoryId, Publisher = sa.Article.Feed.Name, sa.Article.Feed.Lean })
+            .Distinct()
+            .ToListAsync(ct);
+        return rows.GroupBy(r => r.StoryId, StringComparer.Ordinal).ToDictionary(
+            g => g.Key,
+            g => LeanOrder
+                .Select(lean => new LeanCountDto(lean,
+                    g.Where(r => LeanOf(r.Lean) == lean).Select(r => r.Publisher).Distinct(StringComparer.Ordinal).Count()))
+                .Where(c => c.Publications > 0)
+                .ToList(),
+            StringComparer.Ordinal);
     }
 
     private async Task<Dictionary<string, List<PlaceRow>>> LoadPlacesAsync(IReadOnlyCollection<string> ids, CancellationToken ct)

@@ -268,6 +268,37 @@ public class ReadEndpointsExtraTests(PgFixture pg)
     }
 
     [Fact]
+    public async Task Cards_CarryLeanCounts_MatchingDetail()
+    {
+        var (h, exp, input) = await SeedAsync();
+        using var client = h.Factory.CreateClient();
+        var c = Clusters(exp).First(x => Id(x) == "49e45368bf02"); // 5 items from 4 publishers
+        var urls = c.GetProperty("urls").EnumerateArray().Select(u => u.GetString()!).ToList();
+        var pubs = urls.Select(u => input.EnumerateArray().First(e => e[0].GetString() == u)[1].GetProperty("publisher").GetString()!)
+            .Distinct().ToList();
+
+        await h.QueryAsync(async db =>
+        {
+            foreach (var f in await db.Feeds.Where(f => pubs.Contains(f.Name)).ToListAsync())
+                f.Lean = f.Name == pubs[0] ? "Left" : f.Name == pubs[1] ? "Centre" : null;
+            await db.SaveChangesAsync();
+            return 0;
+        });
+
+        var list = await GetJsonAsync(client, $"/api/stories?q={Uri.EscapeDataString(pubs[0])}");
+        var card = list.GetProperty("items").EnumerateArray().First(e => e.GetProperty("id").GetString() == Id(c));
+        var cardLeans = card.GetProperty("leans").EnumerateArray()
+            .Select(l => (l.GetProperty("lean").GetString()!, l.GetProperty("publications").GetInt32())).ToList();
+        Assert.Equal(new[] { ("Left", 1), ("Centre", 1), ("Unrated", 2) }, cardLeans);
+
+        var detail = await GetJsonAsync(client, $"/api/stories/{Id(c)}");
+        var detailLeans = detail.GetProperty("leans").EnumerateArray()
+            .Select(l => (l.GetProperty("lean").GetString()!, l.GetProperty("publications").GetInt32()))
+            .Where(l => l.Item2 > 0).ToList();
+        Assert.Equal(detailLeans, cardLeans);
+    }
+
+    [Fact]
     public async Task Detail_WiresDistinct_AndHistoryOrderedByUntil()
     {
         var (h, exp, _) = await SeedAsync();

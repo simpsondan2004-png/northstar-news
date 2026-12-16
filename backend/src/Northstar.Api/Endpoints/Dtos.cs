@@ -6,9 +6,13 @@ public sealed record PlaceDetail(int Code, string Name, string Confidence);
 
 public sealed record ImageDto(string Url, string? Source, string? Title, string? Artist, string? License, string? LicenseUrl);
 
+/// <summary>Distinct publishers in one leaning bucket. Buckets with no publishers are omitted.</summary>
+public sealed record LeanCountDto(string Lean, int Publications);
+
+/// <summary>Leans follow StoryQueries.LeanOrder and match the detail endpoint's Leans counts.</summary>
 public sealed record StoryCard(
     string Id, string Title, string Summary, DateTimeOffset Last, int Publishers,
-    IReadOnlyList<PlaceRef> Places, ImageDto? Image);
+    IReadOnlyList<PlaceRef> Places, ImageDto? Image, IReadOnlyList<LeanCountDto> Leans);
 
 public sealed record FrontDto(
     StoryCard? JustIn, IReadOnlyList<StoryCard> Lead, IReadOnlyList<StoryCard> Latest,

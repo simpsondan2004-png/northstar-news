@@ -19,6 +19,7 @@ export type StoryListDto = Strict<S['StoryListDto']>
 export type StoryDetailDto = Strict<S['StoryDetailDto']>
 export type StoryItemDto = Strict<S['StoryItemDto']>
 export type ImageDto = Strict<S['ImageDto']>
+export type LeanCountDto = Strict<S['LeanCountDto']>
 export type PlaceRef = Strict<S['PlaceRef']>
 export type OverviewDto = Strict<S['OverviewDto']>
 export type OverviewPointDto = Strict<S['OverviewPointDto']>

@@ -8,9 +8,20 @@ export function TimeStamp({ value }: { value: string | null | undefined }) {
   return value ? <time dateTime={value}>{formatTime(value)}</time> : <>{formatTime(value)}</>
 }
 
-export function Section({ heading, children }: { heading: ReactNode; children: ReactNode }) {
+export function Section({
+  heading,
+  kicker,
+  children,
+  className,
+}: {
+  heading: ReactNode
+  kicker?: ReactNode
+  children: ReactNode
+  className?: string
+}) {
   return (
-    <section>
+    <section className={className}>
+      {kicker && <p className="eyebrow">{kicker}</p>}
       <h2>{heading}</h2>
       {children}
     </section>
@@ -39,24 +50,48 @@ export function PlaceLinks({ places, max = 4 }: { places: PlaceRef[]; max?: numb
   )
 }
 
+/** Places as small outlined chips linking to their geo page. */
+export function PlaceChips({ places, max = 3 }: { places: PlaceRef[]; max?: number }) {
+  if (places.length === 0) return null
+  return (
+    <span className="chips">
+      {places.slice(0, max).map((p) => (
+        <Link key={p.code} className="chip" to={`/geo/${p.code}`}>
+          {p.name}
+        </Link>
+      ))}
+    </span>
+  )
+}
+
 /** Wikimedia Commons image with the attribution its licence requires. Hidden if it fails to load. */
-export function StoryImage({ image, variant = 'story-image' }: { image: ImageDto | null; variant?: 'story-image' | 'story-hero' }) {
+export function StoryImage({
+  image,
+  variant = 'story-image',
+  linked = true,
+}: {
+  image: ImageDto | null
+  variant?: 'story-image' | 'story-hero'
+  /** Cards make the whole card a link to the story, so their image does not also link to Commons. */
+  linked?: boolean
+}) {
   if (!image) return <div className="image-placeholder">Photograph not available</div>
+  const img = (
+    <img
+      className={variant}
+      src={image.url}
+      alt={image.title ?? ''}
+      loading="lazy"
+      referrerPolicy="no-referrer"
+      onError={(e) => {
+        const figure = e.currentTarget.closest('figure')
+        if (figure) figure.style.display = 'none'
+      }}
+    />
+  )
   return (
     <figure className={`${variant}-figure`}>
-      <ExternalLink href={image.source}>
-        <img
-          className={variant}
-          src={image.url}
-          alt={image.title ?? ''}
-          loading="lazy"
-          referrerPolicy="no-referrer"
-          onError={(e) => {
-            const figure = e.currentTarget.closest('figure')
-            if (figure) figure.style.display = 'none'
-          }}
-        />
-      </ExternalLink>
+      {linked ? <ExternalLink href={image.source}>{img}</ExternalLink> : img}
       <figcaption>
         Photograph: {image.artist ?? 'unknown'}.{' '}
         {image.license && (
@@ -72,9 +107,18 @@ export function StoryImage({ image, variant = 'story-image' }: { image: ImageDto
 
 export function Loading({ label = 'Loading…' }: { label?: string }) {
   return (
-    <p className="loading" role="status">
-      {label}
-    </p>
+    <div className="loading">
+      <p role="status">{label}</p>
+      <div className="skeleton-grid" aria-hidden="true">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="skeleton-card">
+            <div className="skeleton skeleton-image" />
+            <div className="skeleton skeleton-line" />
+            <div className="skeleton skeleton-line short" />
+          </div>
+        ))}
+      </div>
+    </div>
   )
 }
 
@@ -86,7 +130,7 @@ export function ErrorView({ error, retry }: { error: unknown; retry?: () => void
         : `The server answered: ${error.title}.`
       : 'Could not reach the Northstar API. Check your connection.'
   return (
-    <div className="error" role="alert">
+    <div className="error panel" role="alert">
       <p>{message}</p>
       {retry && (
         <button type="button" onClick={retry}>

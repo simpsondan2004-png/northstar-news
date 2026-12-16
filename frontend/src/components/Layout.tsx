@@ -1,5 +1,5 @@
 import { useEffect, useRef, type FormEvent } from 'react'
-import { Link, Outlet, ScrollRestoration, useLocation, useNavigate, useSearchParams } from 'react-router'
+import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useFront, useGeoTree } from '../api/queries'
 
 /** M49 regions linked from the header, as in the Node app (Africa, Americas, Asia, Europe, Oceania). */
@@ -15,15 +15,21 @@ function SearchForm() {
     navigate(`/search?q=${encodeURIComponent(value)}`)
   }
   return (
-    <form role="search" onSubmit={onSubmit}>
-      <input
+    <form role="search" className="search" onSubmit={onSubmit}>
+      <span className="search-field">
+        <svg className="search-icon" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" focusable="false">
+          <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" strokeWidth="2" />
+          <path d="M13 13l4.5 4.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+        <input
         key={q}
         name="q"
         defaultValue={q}
         maxLength={100}
         aria-label="Search headlines, summaries, publications and places"
-        placeholder="Search"
-      />
+          placeholder="Search stories, publications, places"
+        />
+      </span>
       <button type="submit">Search</button>
     </form>
   )
@@ -37,9 +43,9 @@ function RegionLinks() {
       {NAV_REGIONS.map((code) => roots.find((r) => r.code === code))
         .filter((r) => r !== undefined)
         .map((r) => (
-          <Link key={r.code} to={`/geo/${r.code}`}>
+          <NavLink key={r.code} to={`/geo/${r.code}`}>
             {r.name}
-          </Link>
+          </NavLink>
         ))}
     </>
   )
@@ -51,7 +57,11 @@ function JustIn() {
   if (!story) return null
   return (
     <div className="tick">
-      Just in: <Link to={`/story/${story.id}`}>{story.title}</Link>
+      <span className="tick-label">
+        <span className="pulse" aria-hidden="true" />
+        Just in
+      </span>
+      <Link to={`/story/${story.id}`}>{story.title}</Link>
     </div>
   )
 }
@@ -71,34 +81,45 @@ export function Layout() {
   }, [pathname, search])
 
   return (
-    <div className="wrap">
+    <>
       <a className="skip-link" href="#main">
         Skip to content
       </a>
-      <header>
-        <Link className="brand" to="/">
-          NORTHSTAR
-        </Link>
-        <p>Understand the news. Compare the coverage. Find the evidence.</p>
-        <nav aria-label="Main">
-          <Link to="/">Front page</Link>
-          <Link to="/world">World</Link>
-          <RegionLinks />
-          <Link to="/method">Method</Link>
+      <header className="site-header">
+        <div className="wrap masthead">
+          <div className="brand-block">
+            <Link className="brand" to="/">
+              NORTHSTAR
+            </Link>
+            <p className="tagline">Understand the news. Compare the coverage. Find the evidence.</p>
+          </div>
           <SearchForm />
+        </div>
+        <nav className="wrap section-nav" aria-label="Main">
+          <NavLink to="/" end>
+            Front page
+          </NavLink>
+          <NavLink to="/world">World</NavLink>
+          <RegionLinks />
+          <NavLink to="/method">Method</NavLink>
         </nav>
       </header>
-      <JustIn />
-      <main id="main" ref={main} tabIndex={-1}>
-        <Outlet />
-      </main>
-      <footer>
-        <small>
-          Headlines and summaries belong to their publishers and link to the originals. Refreshed from feeds every 15
-          minutes.
-        </small>
+      <div className="wrap">
+        <JustIn />
+        <main id="main" ref={main} tabIndex={-1}>
+          <Outlet />
+        </main>
+      </div>
+      <footer className="site-footer">
+        <div className="wrap footer-inner">
+          <small>
+            Headlines and summaries belong to their publishers and link to the originals. Refreshed from feeds every 15
+            minutes.
+          </small>
+          <Link to="/method">Method and limits</Link>
+        </div>
       </footer>
       <ScrollRestoration />
-    </div>
+    </>
   )
 }
