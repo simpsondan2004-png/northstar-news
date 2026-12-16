@@ -1222,6 +1222,7 @@ export interface components {
             artist: null | string;
             license: null | string;
             licenseUrl: null | string;
+            publisher: null | string;
         };
         InfoRequest: {
             newEmail?: null | string;
@@ -1233,13 +1234,15 @@ export interface components {
             isEmailConfirmed: boolean;
         };
         JsonElement: unknown;
+        /** @enum {unknown} */
+        LeanBucket: "Left" | "Centre-left" | "Centre" | "Centre-right" | "Right" | "Unrated";
         LeanCountDto: {
-            lean: string;
+            lean: components["schemas"]["LeanBucket"];
             /** Format: int32 */
             publications: number | string;
         };
         LeanGroupDto: {
-            lean: string;
+            lean: components["schemas"]["LeanBucket"];
             /** Format: int32 */
             publications: number | string;
             items: components["schemas"]["LeanItemDto"][];
@@ -1345,7 +1348,7 @@ export interface components {
             summary: string;
             publisher: string;
             feedType: string;
-            lean: string;
+            lean: components["schemas"]["LeanBucket"];
             leanSource: null | string;
             /** Format: date-time */
             published: null | string;

@@ -11,7 +11,7 @@ This document describes the design system **as implemented** in [src/styles.css]
 - **Visual direction:** A clean, light-first editorial layout. White cards sit on a pale grey-blue page, with a deep teal accent, a muted diverging lean palette and an automatic dark theme.
 - **Principles:**
   - Readability and clarity come first.
-  - Attribution is always shown: images carry artist, licence and source.
+  - Attribution is always shown: images carry a credit. Feed images are credited to the photographer (when known) and the publisher, linking to the article; Wikimedia images carry artist, licence and source.
   - Copy avoids implying suppression or bias. We say "Limited coverage in our monitored feeds", never "blindspot".
   - Leaning describes a publication, not an article.
 - **Consistency:** All styling lives in a single global stylesheet as element and class CSS. There is no component library or CSS framework.
@@ -119,12 +119,14 @@ Three variants, set by the `variant` prop:
 - **`lead`:** a 2:1 image (max 400px), "Top story" eyebrow, large headline, summary, coverage bar and meta.
 - **`tile`:** a 16:9 image, headline, coverage bar and meta. Used under the lead story and in the Most covered and Limited coverage grids.
 - **`row`:** no image (so it never needs a photo credit in a narrow column), with a headline, coverage bar and meta. Used for Latest and search results.
+- **Text-only (`.card-text`):** a `lead` or `tile` card with no image, or whose image failed to load (tracked in React state, reset when the URL changes), gets this class instead of any placeholder box. It has a 3px `--accent` top border, a larger tile headline (21px), and the summary on tiles too, clamped to 4 lines and skipped when empty. Metadata stays at the bottom. It uses only existing tokens, so it works in the light and dark themes. `row` cards never change.
 
 Shared behaviour:
 - **Stretched link:** `.card-link::after` covers the card, so the whole card is one click target with one accessible link. Place chips and image-credit links sit above it (`z-index: 2`) and stay usable. Keyboard focus outlines the whole card through `:has(.card-link:focus-visible)`.
 - **Hover:** the card lifts 2px with `--shadow-hover` and the headline gets a subtle underline. Under reduced motion there is no lift.
 - **Meta row (`.card-meta`):** `SourceCount`, the timestamp and `PlaceChips` (up to 3, or 2 in `row` cards).
-- Card images are not linked to Commons, because the card is the link. The credit stays in the figcaption on one line.
+- Card images are not linked to their source, because the card is the link. The credit stays in the figcaption on one line.
+- **Image credit (`StoryImage` figcaption):** a feed image reads "Photograph: {artist}, via {publisher}", or "Image: {publisher}" with no artist; the publisher name links to the source article. It never says "unknown" or mentions Wikimedia. On cards the artist part truncates with an ellipsis so the publisher stays visible (`.credit-split`). A Wikimedia image (no publisher) keeps "Photograph: {artist}. {licence}. Wikimedia Commons source". A hero image with no alt text gets an `aria-label` ("View the original article at {publisher}") on its link. On the story page a hero that fails to load disappears.
 
 ### CoverageBar (`components/Coverage.tsx`)
 - **Compact** (cards): a 6px pill bar with segments sized by publication count, followed by a 12px muted summary like "Left 3 · Centre 4 · Unrated 3". When every publication is Unrated it reads "Leaning not rated". The whole thing is one `role="img"` with an `aria-label` listing every count (`coverageLabel()` in `src/lean.ts`).

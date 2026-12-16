@@ -1,4 +1,4 @@
-import type { LeanCountDto } from '../api/types'
+import type { LeanBucket, LeanCountDto } from '../api/types'
 import { coverageLabel, leanClass } from '../lean'
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
@@ -70,7 +70,7 @@ export function SourceCount({ count, large = false }: { count: number; large?: b
   )
 }
 
-export function LeanBadge({ lean }: { lean: string }) {
+export function LeanBadge({ lean }: { lean: LeanBucket }) {
   return (
     <span className={`lean-badge ${leanClass(lean)}`}>
       <span className="swatch" aria-hidden="true" />

@@ -47,6 +47,7 @@ public class NorthstarDbContext(DbContextOptions<NorthstarDbContext> options)
         {
             e.ToTable("feeds");
             e.HasIndex(f => f.Name).IsUnique();
+            e.Property(f => f.Lean).HasConversion(l => LeanText.Format(l!.Value), t => LeanText.Parse(t));
         });
 
         b.Entity<Article>(e =>

@@ -1,10 +1,13 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using Northstar.Api.Images;
 
 namespace Northstar.Api.Ingestion;
 
-public sealed record ParsedItem(string Url, string Title, string Summary, DateTimeOffset? Published, string? Wire);
+public sealed record ParsedImage(string Url, string? Alt, string? Credit);
+
+public sealed record ParsedItem(string Url, string Title, string Summary, DateTimeOffset? Published, string? Wire, ParsedImage? Image = null);
 
 public sealed class FeedParseException(string message) : Exception(message);
 
@@ -38,7 +41,7 @@ public static partial class FeedParser
 
     // Tag names are a fixed set, so build the regexes once; the dictionary is never mutated after initialisation.
     private static readonly IReadOnlyDictionary<string, Regex> TagRx = new[]
-        { "title", "link", "description", "summary", "pubDate", "dc:date", "published", "updated", "dc:creator" }
+        { "title", "link", "description", "summary", "pubDate", "dc:date", "published", "updated", "dc:creator", "content:encoded", "media:credit", "media:description", "media:title" }
         .ToDictionary(t => t, t => new Regex($@"<{t}(?:{WS}[^>]*)?>([\s\S]*?)</{t}>", Opts | RegexOptions.IgnoreCase, Timeout), StringComparer.Ordinal);
 
     public static string Decode(string s) => EntityRx.Replace(s, m =>
@@ -194,9 +197,167 @@ public static partial class FeedParser
             var date = Clean(FirstNonEmpty(Tag(b, "pubDate"), Tag(b, "dc:date"), Tag(b, "published"), Tag(b, "updated")));
             var published = ParseDate(date);
             var wm = WireRx.Match(Clean($"{summary} {Tag(b, "dc:creator") ?? ""}"));
-            items.Add(new ParsedItem(url, title, summary, published, wm.Success ? wm.Groups[1].Value : null));
+            items.Add(new ParsedItem(url, title, summary, published, wm.Success ? wm.Groups[1].Value : null, ExtractImage(b)));
         }
         return items;
+    }
+
+    // ---- Feed images. Untrusted input: every regex is linear and has a timeout, element counts are capped, and
+    // ---- any failure yields "no image" rather than failing the item.
+
+    private const int MaxImageUrl = 2048, MaxImageText = 300, MaxElements = 20, MaxImgTags = 50;
+
+    private static readonly Regex MediaContentRx = new(@"<media:content(?=[\s/>])[^>]*>", Opts | RegexOptions.IgnoreCase, Timeout);
+    private static readonly Regex MediaThumbRx = new(@"<media:thumbnail(?=[\s/>])[^>]*>", Opts | RegexOptions.IgnoreCase, Timeout);
+    private static readonly Regex EnclosureRx = new(@"<enclosure(?=[\s/>])[^>]*>", Opts | RegexOptions.IgnoreCase, Timeout);
+    private static readonly Regex ImgRx = new(@"<img(?=[\s/])[^>]*>", Opts | RegexOptions.IgnoreCase, Timeout);
+    private static readonly Regex CreditPrefixRx = new(@"^(?:Photograph|Photo|Image)\s*:\s*", Opts | RegexOptions.IgnoreCase, Timeout);
+    // After a closing quote: another attribute, or the tag's end. Lets an unescaped apostrophe sit inside a quoted value.
+    private static readonly Regex AttrEndRx = new(@"\G(?:\s+[A-Za-z_:][A-Za-z0-9_:.\-]*\s*=|\s*/?>)", Opts, Timeout);
+    private static readonly IReadOnlyDictionary<string, Regex> AttrRx = new[] { "url", "width", "height", "medium", "type", "src", "alt" }
+        .ToDictionary(n => n, n => new Regex($@"(?<![A-Za-z0-9_:.\-]){n}\s*=\s*([""'])", Opts | RegexOptions.IgnoreCase, Timeout), StringComparer.Ordinal);
+
+    /// <summary>Value of a quoted attribute; ends at a quote followed by another attribute or the end of the tag, so stray quotes inside survive.</summary>
+    private static string? Attr(string attrs, string name)
+    {
+        var m = AttrRx[name].Match(attrs);
+        if (!m.Success) return null;
+        var q = m.Groups[1].Value[0];
+        var start = m.Index + m.Length;
+        for (var j = attrs.IndexOf(q, start); j >= 0; j = attrs.IndexOf(q, j + 1))
+            if (AttrEndRx.IsMatch(attrs, j + 1)) return attrs[start..j];
+        var first = attrs.IndexOf(q, start);
+        return first < 0 ? null : attrs[start..first];
+    }
+
+    /// <summary>Opening tags of one kind with the text up to their close tag (or the next opening tag), capped.</summary>
+    private static List<(string Attrs, string Body)> Elements(string b, Regex open, string name)
+    {
+        var res = new List<(string, string)>();
+        var close = "</" + name + ">";
+        foreach (Match m in open.Matches(b))
+        {
+            if (res.Count >= MaxElements) break;
+            var attrs = m.Value;
+            var body = "";
+            if (!attrs.EndsWith("/>", StringComparison.Ordinal))
+            {
+                var from = m.Index + m.Length;
+                var end = b.IndexOf(close, from, StringComparison.OrdinalIgnoreCase);
+                var next = b.IndexOf("<" + name, from, StringComparison.OrdinalIgnoreCase);
+                if (end < 0 || (next >= 0 && next < end)) end = next >= 0 ? next : b.Length;
+                body = b[from..end];
+            }
+            res.Add((attrs, body));
+        }
+        return res;
+    }
+
+    private static string? Cut(string? s, int n) =>
+        s is null ? null : s.Length <= n ? s : s[..(char.IsHighSurrogate(s[n - 1]) ? n - 1 : n)];
+
+    private static string? CleanAlt(string? raw)
+    {
+        var t = Cut(Clean(raw), MaxImageText);
+        return string.IsNullOrEmpty(t) || t.Equals("undefined", StringComparison.OrdinalIgnoreCase) ? null : t;
+    }
+
+    private static string? CleanCredit(string? raw)
+    {
+        if (raw is null) return null;
+        var t = Cut(CreditPrefixRx.Replace(Clean(raw), "").Trim(' '), MaxImageText);
+        return string.IsNullOrEmpty(t) ? null : t;
+    }
+
+    /// <summary>Decoded, absolute https, sane length, not a placeholder or tracking pixel; resized for known hosts. Null if unusable.</summary>
+    private static string? AcceptUrl(string? raw)
+    {
+        if (raw is null) return null;
+        var u = Decode(raw).Trim();
+        if (u.Length == 0 || u.Length > MaxImageUrl || u.Equals("undefined", StringComparison.OrdinalIgnoreCase)) return null;
+        if (!Uri.TryCreate(u, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps) return null;
+        var path = uri.AbsolutePath;
+        if (path.Contains("/tracking/", StringComparison.OrdinalIgnoreCase) || path.Contains("pixel", StringComparison.OrdinalIgnoreCase)) return null;
+        var n = FeedImageUrl.Normalize(u);
+        return n.Length <= MaxImageUrl ? n : null;
+    }
+
+    private static int Width(string attrs) =>
+        int.TryParse(Attr(attrs, "width"), NumberStyles.None, CultureInfo.InvariantCulture, out var w) ? w : 0;
+
+    private static ParsedImage? ExtractImage(string b)
+    {
+        try
+        {
+            return ExtractImageCore(b);
+        }
+        catch (Exception e) when (e is RegexMatchTimeoutException or ArgumentException or FormatException or OverflowException)
+        {
+            return null;
+        }
+    }
+
+    private static ParsedImage? ExtractImageCore(string b)
+    {
+        string? blockCredit = null, blockDesc = null;
+        var haveBlock = false;
+        void LoadBlock()
+        {
+            if (haveBlock) return;
+            haveBlock = true;
+            blockCredit = Tag(b, "media:credit");
+            blockDesc = Tag(b, "media:description");
+        }
+        ParsedImage Make(string url, string? alt, string? bodyCredit)
+        {
+            LoadBlock();
+            return new ParsedImage(url, alt, CleanCredit(bodyCredit) ?? CleanCredit(blockCredit));
+        }
+        ParsedImage? FromMedia(Regex rx, string name, bool strict)
+        {
+            // Widest first; a missing width counts as 0. OrderBy is stable, so ties keep document order.
+            foreach (var (attrs, body) in Elements(b, rx, name).OrderByDescending(e => Width(e.Attrs)))
+            {
+                if (strict)
+                {
+                    var medium = Attr(attrs, "medium"); var type = Attr(attrs, "type");
+                    if (medium is not null && !medium.Trim().Equals("image", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (type is not null && !type.Trim().StartsWith("image/", StringComparison.OrdinalIgnoreCase)) continue;
+                }
+                if (AcceptUrl(Attr(attrs, "url")) is not { } url) continue;
+                LoadBlock();
+                return Make(url, CleanAlt(Tag(body, "media:description") ?? Tag(body, "media:title") ?? blockDesc), Tag(body, "media:credit"));
+            }
+            return null;
+        }
+
+        if (FromMedia(MediaContentRx, "media:content", true) is { } c) return c;
+        if (FromMedia(MediaThumbRx, "media:thumbnail", false) is { } t) return t;
+
+        foreach (var (attrs, _) in Elements(b, EnclosureRx, "enclosure"))
+        {
+            if (Attr(attrs, "type") is not { } type || !type.Trim().StartsWith("image/", StringComparison.OrdinalIgnoreCase)) continue;
+            if (AcceptUrl(Attr(attrs, "url")) is not { } url) continue;
+            LoadBlock();
+            return Make(url, CleanAlt(blockDesc), null);
+        }
+
+        foreach (var html in new[] { Tag(b, "content:encoded"), Tag(b, "description") })
+        {
+            if (html is null) continue;
+            var h = CdataRx.Replace(html, "$1");
+            if (!h.Contains('<')) h = Decode(h); // entity-escaped HTML
+            var n = 0;
+            foreach (Match m in ImgRx.Matches(h))
+            {
+                if (++n > MaxImgTags) break;
+                var attrs = m.Value;
+                if (Attr(attrs, "width")?.Trim() == "1" || Attr(attrs, "height")?.Trim() == "1") continue;
+                if (AcceptUrl(Attr(attrs, "src")) is not { } url) continue;
+                return Make(url, CleanAlt(Attr(attrs, "alt")), null);
+            }
+        }
+        return null;
     }
 
     private static readonly Dictionary<string, int> Zones = new(StringComparer.OrdinalIgnoreCase)

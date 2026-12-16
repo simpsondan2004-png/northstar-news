@@ -65,11 +65,21 @@ public class Seeder(NorthstarDbContext db, IConfiguration config, IHostEnvironme
             Name = s.Name,
             Url = s.Url,
             Type = s.Type ?? "secondary",
-            Lean = s.Lean,
+            Lean = ParseLean(s, path),
             LeanSource = s.LeanSource,
             Enabled = s.Enabled ?? true,
         }));
         await db.SaveChangesAsync(ct);
         log.LogInformation("Seeded {Count} feeds", missing.Count);
+    }
+
+    private static Lean? ParseLean(FeedSeed seed, string path)
+    {
+        if (seed.Lean is null) return null;
+        try { return LeanText.Parse(seed.Lean); }
+        catch (FormatException ex)
+        {
+            throw new InvalidOperationException($"Feed '{seed.Name}' in {path} has an invalid lean. {ex.Message}", ex);
+        }
     }
 }

@@ -2,12 +2,13 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { isNotFound } from '../api/client'
 import { useStory } from '../api/queries'
-import type { StoryDetailDto, StoryItemDto } from '../api/types'
+import type { LeanBucket, StoryDetailDto, StoryItemDto } from '../api/types'
 import { ErrorView, ExternalLink, Loading, PlaceChips, Section, StoryImage, TimeStamp } from '../components/bits'
 import { CoverageBar, LeanBadge, SourceCount } from '../components/Coverage'
 import { LEAN_ORDER, leanClass } from '../lean'
 import { OverviewPanel } from '../components/OverviewPanel'
 import { useTitle } from '../lib'
+import { useUsableImage } from '../components/useUsableImage'
 
 function SourceList({ items }: { items: StoryItemDto[] }) {
   return (
@@ -28,16 +29,15 @@ function SourceList({ items }: { items: StoryItemDto[] }) {
   )
 }
 
-/** Lean groups present in the items, in the server's order, with any unknown leaning values last. */
-function leanGroups(items: StoryItemDto[]): string[] {
+/** Lean groups present in the items, in the server's order. */
+function leanGroups(items: StoryItemDto[]): LeanBucket[] {
   const present = new Set(items.map((i) => i.lean))
-  const known: string[] = LEAN_ORDER.filter((l) => present.has(l))
-  return [...known, ...[...present].filter((l) => !known.includes(l))]
+  return LEAN_ORDER.filter((l) => present.has(l))
 }
 
 function Headlines({ items }: { items: StoryItemDto[] }) {
   const groups = leanGroups(items)
-  const [filter, setFilter] = useState<string | null>(null)
+  const [filter, setFilter] = useState<LeanBucket | null>(null)
   const active = filter && groups.includes(filter) ? filter : null
   const shown = [...items]
     .sort((a, b) => groups.indexOf(a.lean) - groups.indexOf(b.lean))
@@ -115,6 +115,7 @@ function CoverageAside({ story }: { story: StoryDetailDto }) {
 }
 
 function Story({ story }: { story: StoryDetailDto }) {
+  const [image, onImageError] = useUsableImage(story.image)
   return (
     <div className="story-layout">
       <div className="story-head">
@@ -122,7 +123,7 @@ function Story({ story }: { story: StoryDetailDto }) {
           Updated <TimeStamp value={story.last} />
         </p>
         <h1>{story.title}</h1>
-        <StoryImage image={story.image} variant="story-hero" />
+        <StoryImage image={image} variant="story-hero" onError={onImageError} />
         {story.summary && <p className="stand">{story.summary}</p>}
         <p className="note">
           Facts here have not been independently verified. Stories are grouped automatically by headline similarity.

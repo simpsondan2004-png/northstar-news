@@ -84,6 +84,7 @@ public sealed class IngestionRunner(
                 a.Summary = it.Summary;
                 a.PublishedAt = it.Published?.ToUniversalTime();
                 a.Wire = it.Wire;
+                if (it.Image is { } img) { a.ImageUrl = img.Url; a.ImageAlt = img.Alt; a.ImageCredit = img.Credit; } // none: keep the stored one
                 a.FeedId = feed.Id;
             }
         }

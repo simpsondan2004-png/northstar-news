@@ -194,7 +194,7 @@ public class IngestionHardeningTests(PgFixture pg)
         var wiki = new StubHandler(_ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json) }));
         using var client = new HttpClient(wiki);
         var svc = new Northstar.Api.Images.WikimediaImageService(client, h.Time, new Northstar.Api.Images.WikimediaThrottle(h.Time),
-            new Northstar.Api.Images.WikimediaOptions { RequestDelayMs = 0, IsDevelopment = true },
+            new Northstar.Api.Images.WikimediaOptions { RequestDelayMs = 0, IsDevelopment = true, SearchEnabled = true },
             Microsoft.Extensions.Logging.Abstractions.NullLogger<Northstar.Api.Images.WikimediaImageService>.Instance);
         await h.UseFeedsAsync(("BBC News", "https://feed.test/bbc.xml"));
         h.FeedResponses["https://feed.test/bbc.xml"] = (HttpStatusCode.OK, Harness.Rss(("Quake hits coastal city", "https://news.test/a1", "Sat, 12 Dec 2026 10:00:00 GMT")));

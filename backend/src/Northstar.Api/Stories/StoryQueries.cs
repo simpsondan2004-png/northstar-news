@@ -13,7 +13,7 @@ namespace Northstar.Api.Stories;
 public sealed class StoryQueries(NorthstarDbContext db, GeoCache geo, OverviewService overview)
 {
     public const int MaxQueryLength = 100;
-    public static readonly string[] LeanOrder = ["Left", "Centre-left", "Centre", "Centre-right", "Right", "Unrated"];
+    public static readonly LeanBucket[] LeanOrder = Enum.GetValues<LeanBucket>();
     private const string LikeEscape = "\\";
 
     public Task<FrontDto> FrontAsync(CancellationToken ct) =>
@@ -153,8 +153,7 @@ public sealed class StoryQueries(NorthstarDbContext db, GeoCache geo, OverviewSe
                     .ToListAsync(ct))
                 .Select(p => new PlaceDetail(p.M49Code, p.Name, p.Confidence)).ToList();
 
-            var imageHashes = story.ImageQueryHash is null ? new List<string>() : new List<string> { story.ImageQueryHash };
-            var images = await LoadImagesAsync(imageHashes, ct);
+            var images = await LoadStoryImagesAsync([(id, story.ImageQueryHash)], ct);
 
             var cached = await db.AiOverviews.AsNoTracking()
                 .Where(o => o.StoryId == id && o.ItemCount == items.Count)
@@ -162,7 +161,7 @@ public sealed class StoryQueries(NorthstarDbContext db, GeoCache geo, OverviewSe
 
             return new StoryDetailDto(
                 story.Id, story.LeadTitle ?? "", story.LeadSummary ?? "", story.FirstAt, story.LastAt, story.PublisherCount,
-                story.ImageQueryHash is { } hash && images.TryGetValue(hash, out var img) ? img : null,
+                images.GetValueOrDefault(id),
                 places, items, leans,
                 items.Where(i => i.FeedType == "primary").ToList(),
                 items.Where(i => i.FeedType != "primary").ToList(),
@@ -216,15 +215,14 @@ public sealed class StoryQueries(NorthstarDbContext db, GeoCache geo, OverviewSe
 
         var places = await LoadPlacesAsync(ids, ct);
         var leans = await LoadLeanCountsAsync(ids, ct);
-        var hashes = rows.Where(r => r.ImageQueryHash is not null).Select(r => r.ImageQueryHash!).Distinct(StringComparer.Ordinal).ToList();
-        var images = await LoadImagesAsync(hashes, ct);
+        var images = await LoadStoryImagesAsync(rows.Select(r => (r.Id, r.ImageQueryHash)).ToList(), ct);
 
         foreach (var r in rows)
         {
             var refs = places.TryGetValue(r.Id, out var p)
                 ? p.Take(4).Select(x => new PlaceRef(x.Code, x.Name)).ToList()
                 : new List<PlaceRef>();
-            var image = r.ImageQueryHash is { } h && images.TryGetValue(h, out var img) ? img : null;
+            var image = images.GetValueOrDefault(r.Id);
             var lean = leans.TryGetValue(r.Id, out var l) ? l : new List<LeanCountDto>();
             result[r.Id] = new StoryCard(r.Id, r.LeadTitle ?? "", r.LeadSummary ?? "", r.LastAt, r.PublisherCount, refs, image, lean);
         }
@@ -262,6 +260,34 @@ public sealed class StoryQueries(NorthstarDbContext db, GeoCache geo, OverviewSe
 
     private sealed record PlaceRow(int Code, string Name, string Confidence);
 
+    /// <summary>
+    /// One image per story: the feed image of the first article (by position) that has one, else the linked cache entry.
+    /// Two batched queries for any number of stories.
+    /// </summary>
+    private async Task<Dictionary<string, ImageDto>> LoadStoryImagesAsync(IReadOnlyCollection<(string Id, string? Hash)> stories, CancellationToken ct)
+    {
+        var ids = stories.Select(s => s.Id).ToList();
+        var result = new Dictionary<string, ImageDto>(StringComparer.Ordinal);
+        if (ids.Count == 0) return result;
+        var feed = await db.StoryArticles.AsNoTracking()
+            .Where(sa => ids.Contains(sa.StoryId) && sa.Article.ImageUrl != null &&
+                !db.StoryArticles.Any(o => o.StoryId == sa.StoryId && o.Position < sa.Position && o.Article.ImageUrl != null))
+            .Select(sa => new
+            {
+                sa.StoryId, sa.Position, Url = sa.Article.ImageUrl!, ArticleUrl = sa.Article.Url,
+                sa.Article.ImageAlt, sa.Article.ImageCredit, Publisher = sa.Article.Feed.Name,
+            })
+            .ToListAsync(ct);
+        foreach (var f in feed.OrderBy(f => f.Position))
+            result.TryAdd(f.StoryId, new ImageDto(f.Url, f.ArticleUrl, f.ImageAlt, f.ImageCredit, null, null, f.Publisher));
+
+        var hashes = stories.Where(s => s.Hash is not null && !result.ContainsKey(s.Id)).Select(s => s.Hash!).Distinct(StringComparer.Ordinal).ToList();
+        var cached = await LoadImagesAsync(hashes, ct);
+        foreach (var (id, hash) in stories)
+            if (!result.ContainsKey(id) && hash is not null && cached.TryGetValue(hash, out var img)) result[id] = img;
+        return result;
+    }
+
     private async Task<Dictionary<string, ImageDto>> LoadImagesAsync(IReadOnlyCollection<string> hashes, CancellationToken ct)
     {
         var result = new Dictionary<string, ImageDto>(StringComparer.Ordinal);
@@ -271,14 +297,14 @@ public sealed class StoryQueries(NorthstarDbContext db, GeoCache geo, OverviewSe
             .Select(i => new { i.QueryHash, i.Url, i.Source, i.Title, i.Artist, i.License, i.LicenseUrl })
             .ToListAsync(ct);
         foreach (var i in rows)
-            result[i.QueryHash] = new ImageDto(i.Url!, i.Source, i.Title, i.Artist, i.License, i.LicenseUrl);
+            result[i.QueryHash] = new ImageDto(i.Url!, i.Source, i.Title, i.Artist, i.License, i.LicenseUrl, null);
         return result;
     }
 
     private static List<StoryCard> Pick(IEnumerable<string> ids, Dictionary<string, StoryCard> cards) =>
         ids.Where(cards.ContainsKey).Select(id => cards[id]).ToList();
 
-    private static string LeanOf(string? lean) => string.IsNullOrEmpty(lean) ? "Unrated" : lean;
+    private static LeanBucket LeanOf(Lean? lean) => lean is { } l ? (LeanBucket)l : LeanBucket.Unrated;
 
     private static string? NormalizeQuery(string? q)
     {

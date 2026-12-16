@@ -2,18 +2,22 @@ import { Link } from 'react-router'
 import type { FrontDto, StoryCard as Card } from '../api/types'
 import { PlaceChips, Section, StoryImage, TimeStamp } from './bits'
 import { CoverageBar, SourceCount } from './Coverage'
+import { useUsableImage } from './useUsableImage'
 
 export type CardVariant = 'lead' | 'tile' | 'row'
 
 /**
  * A story card. The headline link is stretched over the whole card (see `.card-link::after`), so the card is one
  * click target with one accessible link; place chips and the image credit sit above it and stay separately usable.
- * The `row` variant has no image, so it never needs a photo credit in a narrow column.
+ * The `row` variant has no image, so it never needs a photo credit in a narrow column. A lead or tile card with no
+ * image, or whose image fails to load, becomes the text-only `card-text` card.
  */
 export function StoryCard({ story, variant = 'tile' }: { story: Card; variant?: CardVariant }) {
+  const [image, onImageError] = useUsableImage(variant === 'row' ? null : story.image)
+  const textOnly = variant !== 'row' && !image
   return (
-    <article className={`card card-${variant}`}>
-      {variant !== 'row' && <StoryImage image={story.image} linked={false} />}
+    <article className={`card card-${variant}${textOnly ? ' card-text' : ''}`}>
+      <StoryImage image={image} linked={false} onError={onImageError} />
       <div className="card-body">
         {variant === 'lead' && <p className="eyebrow">Top story</p>}
         <h3>
@@ -21,7 +25,7 @@ export function StoryCard({ story, variant = 'tile' }: { story: Card; variant?: 
             {story.title}
           </Link>
         </h3>
-        {variant === 'lead' && story.summary && <p className="card-summary">{story.summary}</p>}
+        {(variant === 'lead' || textOnly) && story.summary && <p className="card-summary">{story.summary}</p>}
         <CoverageBar leans={story.leans} />
         <div className="card-meta">
           <SourceCount count={story.publishers} />

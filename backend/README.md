@@ -9,7 +9,7 @@ The API does the following:
 - **Ingests** RSS, Atom and RDF feeds every 15 minutes (the first run happens at startup). Articles are upserted by URL, and headline changes are kept as history.
 - **Clusters** articles into stories (72-hour window, headline-word overlap). Articles expire after 7 days.
 - **Geography**: matches stories to UN M49 regions and countries, so the API can filter by place.
-- **Images**: looks up editorial images on Wikimedia Commons (cached 30 days).
+- **Images**: shows the publisher's own image from the RSS feed, with credit. The image is hot-linked, never copied or stored. These images are the publishers' copyright, so check each publisher's terms before a public launch. The Wikimedia Commons headline search still exists but is off by default (`Wikimedia:SearchEnabled`).
 - **Comparison** (optional): asks Claude to compare how publishers frame a story. See [AI comparison](#ai-comparison-story-overview).
 - **Reader accounts**: registration and login, saved stories, followed places, and a feed of stories in followed places.
 
@@ -30,7 +30,7 @@ dotnet tool restore           # installs dotnet-ef (.config/dotnet-tools.json)
 dotnet run --project src/Northstar.Api
 ```
 
-- On startup the app applies migrations and seeds `geo_areas` (from `seed/m49.csv`) and `feeds` (from `seed/feeds.json`). This is controlled by `Database:MigrateOnStartup` (default `true`). Seeding only inserts rows that are missing (geo areas by code, feeds by name); it never updates existing rows.
+- On startup the app applies migrations and seeds `geo_areas` (from `seed/m49.csv`) and `feeds` (from `seed/feeds.json`). This is controlled by `Database:MigrateOnStartup` (default `true`). Seeding only inserts rows that are missing (geo areas by code, feeds by name); it never updates existing rows. A feed's `lean` must be `Left`, `Centre-left`, `Centre`, `Centre-right`, `Right` or `null` (not rated); any other value in a newly seeded feed stops startup with an error naming the feed.
 - The default `http` launch profile listens on `http://localhost:5140`. `Development` mode is set there, which enables `AllowedHosts=*`, HTTP-friendly cookies, the console email logger and the OpenAPI document.
 - **OpenAPI** is served in Development only, at `http://localhost:5140/openapi/v1.json`. Generate the SPA client from that document.
 - **Tests**: `dotnet test` from `backend/` (uses `Northstar.sln`). Testcontainers starts a PostgreSQL container, so Docker must be running.
@@ -48,6 +48,7 @@ dotnet run --project src/Northstar.AppHost --launch-profile http # plain-http da
 ```
 
 - **postgres**: PostgreSQL 17 in a persistent container with the `northstar-aspire-pgdata` volume. It is separate from the `docker compose` database, so it starts empty and the API seeds it. Aspire generates the password and stores it in the AppHost's user-secrets. The container keeps running after the AppHost stops; remove it from Docker when you no longer need it.
+- **dbgate**: the [DbGate](https://dbgate.org) database browser, already connected to the postgres resource. Open it from its URL in the dashboard.
 - **api**: `Northstar.Api` on `http://localhost:5140`. It starts once the database is ready, and Aspire injects `ConnectionStrings__northstar`, which overrides the value in `appsettings.Development.json`. It still runs in Development, so its own user-secrets (such as `Anthropic:ApiKey`) apply.
 - **frontend**: the Vite dev server in `../frontend`. Aspire runs `npm install` and points the `/api` proxy at the API through `NORTHSTAR_API`. Its URL is shown in the dashboard.
 
@@ -85,6 +86,7 @@ Defaults are the code defaults. "Dev" means `appsettings.Development.json` or `A
 | `Ingest:IntervalMinutes` | `15` | Minutes between ingest runs (minimum 1). A run also starts at process start. |
 | `Seed:FeedsFile` | unset (uses `seed/feeds.json`) | Path to a feeds seed file. Relative paths resolve against the content root. |
 | `Seed:M49File` | unset (uses `seed/m49.csv`) | Path to the M49 geography CSV. |
+| `Wikimedia:SearchEnabled` | `false` | Turns on the Commons headline search (cached 30 days). When off, no Commons request is made, no contact warning is logged, and cached Commons images are not linked to stories. When on, stories that already have a feed image are skipped. |
 | `Wikimedia:Contact` | empty | Contact URL or email for the Wikimedia User-Agent. **Required outside Development**: without it, image enrichment is disabled. |
 | `Wikimedia:RequestDelayMs` | `1000` | Delay between Commons requests in one enrichment run. |
 | `Wikimedia:BudgetSeconds` | `120` | Time budget per enrichment run. |
@@ -177,7 +179,9 @@ Work through this list before going live.
 - [ ] **`App__PublicBaseUrl`**: your public origin, for example `https://news.example.org`. Startup fails outside Development if it is not an absolute http(s) URL. Confirmation and reset links always use this origin. Any future SMTP sender must pass links through `PublicLinks.Rewrite`.
 - [ ] **`Cors__Origins__0`**: the SPA origin, for example `https://news.example.org`. Leave empty only if the SPA is served same-origin with the API.
 - [ ] **`Proxy__KnownProxies__0`** and/or **`Proxy__KnownNetworks__0`** (CIDR): your reverse proxy's address. Without them only loopback proxies are trusted, so forwarded headers are ignored and rate limits see the proxy's IP. Outside Development, `/api/auth/*` requires HTTPS as judged after forwarded headers, so the proxy must set `X-Forwarded-Proto`.
-- [ ] **`Wikimedia__Contact`**: a contact URL or email. Wikimedia's User-Agent policy requires it. Without it, image enrichment is off outside Development.
+- [ ] **Feed image terms**: article images come from the publishers' RSS feeds. They are the publishers' copyright, are hot-linked (not copied), and are shown with the feed's credit and a link to the article. Check each publisher's terms of use before a public launch, and drop or change feeds whose terms do not allow this.
+- [ ] **`Wikimedia__SearchEnabled`** (optional, default `false`): enable the Commons headline search only if you want it. If you do, set `Wikimedia__Contact`.
+- [ ] **`Wikimedia__Contact`** (only with `SearchEnabled`): a contact URL or email. Wikimedia's User-Agent policy requires it. Without it, image enrichment is off outside Development.
 - [ ] **`Anthropic__ApiKey`** (optional): enables story overviews. Without it, the endpoint returns 503. Also review `Anthropic__Model` and `Anthropic__HourlyLimit`, which caps spend.
 - [ ] **Data protection keys**: keys are stored in the `data_protection_keys` table so cookies survive restarts and work across instances. **TODO**: encrypt the key ring at rest with `ProtectKeysWith*` (certificate or KMS) before production.
 - [ ] **Mail sender**: only `LoggingEmailSender` exists, and it sends nothing. With `Auth:RequireConfirmedEmail=true` (the default outside Development), **nobody can sign in** until a real `IEmailSender<ApplicationUser>` is registered. Outside Development the app refuses to start in that state. Set `Auth__RequireConfirmedEmail=false` only as a conscious, temporary choice: then new accounts can sign in without verifying their email.
@@ -190,7 +194,7 @@ Work through this list before going live.
 - **Register reveals existing emails.** The duplicate-email validation error is returned by `/api/auth/register`. This is accepted for now.
 - **Bearer tokens outlive revocation** by up to 15 minutes (no refresh after revoke).
 - **UN News feed URL returns 404.** `seed/feeds.json` still has `https://news.un.org/feed/subscribe/en/news/all/rss.xml`. Seeding never updates an existing row, so changing the file does not fix a database that is already seeded. Find a working URL, then update the row directly (`UPDATE feeds SET url = '...' WHERE name = 'UN News';`) and change the seed file so fresh databases get it too. The feed is `institutional` and will show as `degraded` in `/api/health` until fixed.
-- **Wikimedia rate limits.** Enrichment fetches at most 40 imageless stories per run, serially, with `Wikimedia:RequestDelayMs` between requests and a `Wikimedia:BudgetSeconds` budget. On HTTP 429 or 503 it backs off for `Retry-After` (default 5 minutes, capped at 1 hour), and no further requests are made until then. Errors are not cached, so they are retried on a later run.
+- **Wikimedia rate limits** (only with `Wikimedia:SearchEnabled=true`). Enrichment fetches at most 40 stories without a feed image per run, serially, with `Wikimedia:RequestDelayMs` between requests and a `Wikimedia:BudgetSeconds` budget. On HTTP 429 or 503 it backs off for `Retry-After` (default 5 minutes, capped at 1 hour), and no further requests are made until then. Errors are not cached, so they are retried on a later run.
 - **Overview is anonymous** (no login required), limited only per IP and by the global hourly cap.
 
 ## 8. Architecture notes
@@ -199,11 +203,11 @@ Work through this list before going live.
 
 1. **Single runner.** Takes the session advisory lock `7296410002` on a dedicated, non-pooled connection. If another instance or an import holds it, the run is skipped.
 2. **Fetch.** All enabled feeds in parallel. Each fetch has 3 attempts with 2 s then 4 s backoff, a 15 s timeout per attempt, and a 10 MB body limit. User-Agent: `Northstar/1.0 (RSS reader)`. Per-feed `last_*` status is updated.
-3. **Parse.** Regex-based RSS 2.0, Atom and RDF parsing (`FeedParser`), ported from the Node version. Summaries are cut to 280 characters.
-4. **Upsert.** Articles are upserted by URL. A changed title writes a `headline_revisions` row with the old title. `retrieved_at` is kept.
+3. **Parse.** Regex-based RSS 2.0, Atom and RDF parsing (`FeedParser`), ported from the Node version. Summaries are cut to 280 characters. Each item's image is the first usable source of: `media:content` (widest, images only), `media:thumbnail` (widest), an image `enclosure`, then the first `<img>` in `content:encoded` or `description`. Only absolute https URLs are kept; tracking pixels and `undefined` are skipped. BBC and NPR URLs are rewritten to a larger rendition (`FeedImageUrl`).
+4. **Upsert.** Articles are upserted by URL. A changed title writes a `headline_revisions` row with the old title. `retrieved_at` is kept. The image URL, alt text and credit are set together; an item with no image keeps the stored one.
 5. **Rebuild stories** in one transaction (`StoryRebuilder`), which first prunes articles older than 7 days (by `published_at`, falling back to `retrieved_at`). `Clusterer` runs over all articles in insertion order (order matters for the story IDs). Story ID is the first 12 hex characters of SHA-256 of the first URL. Stories, `story_articles` and `story_places` are replaced together, so readers never see a half-built set. Story `rank` is set in the order the clusters are produced.
 6. **Cache cleanup.** After the rebuild, `ai_overviews` rows older than 8 days and `ai_calls` rows older than 1 hour are deleted. This cleanup only runs during ingestion, so with `Ingest:Enabled=false` those tables are not pruned.
-7. **Images.** `WikimediaImageService` links images to up to 40 top-ranked imageless stories (see the rate-limit notes above). Results are cached in `image_cache` for 30 days; a rebuild links cached images to stories.
+7. **Images.** A story's image is the feed image of its first article (by position) that has one; the API returns it with the article URL as `source`, the credit as `artist` and the feed name as `publisher`. Only when no article has one does it fall back to a linked Commons image. With `Wikimedia:SearchEnabled=true`, `WikimediaImageService` links Commons images to up to 40 top-ranked stories that have no feed image (see the rate-limit notes above); results are cached in `image_cache` for 30 days and a rebuild links cached images to stories. With it off (the default) this step does nothing.
 
 **Reads.** Endpoints that issue several statements run inside `ReadSnapshot.RunAsync`, a `REPEATABLE READ` read-only transaction. A response therefore reflects one consistent set of stories even while an ingest replaces them. Do not nest these calls.
 

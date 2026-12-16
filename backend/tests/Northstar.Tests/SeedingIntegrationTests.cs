@@ -63,7 +63,7 @@ public class SeedingIntegrationTests : IAsyncLifetime
     }
 
     // Runs against a fresh empty database (migrated, not seeded) inside the same container.
-    private async Task<ServiceProvider> NewEmptyDbAsync(string name)
+    private async Task<ServiceProvider> NewEmptyDbAsync(string name, string? feedsFile = null)
     {
         await using (var admin = new NpgsqlConnection(_pg.GetConnectionString()))
         {
@@ -75,7 +75,8 @@ public class SeedingIntegrationTests : IAsyncLifetime
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton<IHostEnvironment>(new FakeEnv());
-        services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
+        services.AddSingleton<IConfiguration>(new ConfigurationBuilder()
+            .AddInMemoryCollection([new("Seed:FeedsFile", feedsFile)]).Build());
         services.AddDbContext<NorthstarDbContext>(o => o.UseNpgsql(cs).UseSnakeCaseNamingConvention());
         services.AddScoped<Seeder>();
         var sp = services.BuildServiceProvider();
@@ -120,7 +121,7 @@ public class SeedingIntegrationTests : IAsyncLifetime
         var bbc = await db.Feeds.SingleAsync(f => f.Name == "BBC News");
         db.Feeds.Remove(bbc);
         var npr = await db.Feeds.SingleAsync(f => f.Name == "NPR");
-        npr.Lean = "custom-lean";
+        npr.Lean = Lean.CentreRight;
         npr.Enabled = false;
         var uk = await db.GeoAreas.SingleAsync(g => g.Code == 826);
         uk.Name = "Custom UK";
@@ -132,9 +133,34 @@ public class SeedingIntegrationTests : IAsyncLifetime
         Assert.Equal(ExpectedFeeds, await db.Feeds.CountAsync());
         Assert.True(await db.Feeds.AnyAsync(f => f.Name == "BBC News"));
         var nprAfter = await db.Feeds.SingleAsync(f => f.Name == "NPR");
-        Assert.Equal("custom-lean", nprAfter.Lean);
+        Assert.Equal(Lean.CentreRight, nprAfter.Lean);
+        Assert.Equal("Centre-right", await db.Database
+            .SqlQuery<string>($"SELECT lean AS \"Value\" FROM feeds WHERE name = 'NPR'").SingleAsync());
         Assert.False(nprAfter.Enabled);
         Assert.Equal("Custom UK", (await db.GeoAreas.SingleAsync(g => g.Code == 826)).Name);
+    }
+
+    [Fact]
+    public async Task Seeding_UnknownLean_ThrowsNamingTheFeed_AndSeedsNothing()
+    {
+        var file = Path.GetTempFileName();
+        try
+        {
+            await File.WriteAllTextAsync(file, """
+                [{ "name": "Good", "url": "https://example.com/g", "lean": "Centre-left" },
+                 { "name": "Typo", "url": "https://example.com/t", "lean": "Center" }]
+                """);
+            await using var sp = await NewEmptyDbAsync("bad_lean_seed", file);
+            using var scope = sp.CreateScope();
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => scope.ServiceProvider.GetRequiredService<Seeder>().SeedAsync());
+            Assert.Contains("'Typo'", ex.Message);
+            Assert.Contains("'Center'", ex.Message);
+
+            using var check = sp.CreateScope();
+            Assert.Equal(0, await check.ServiceProvider.GetRequiredService<NorthstarDbContext>().Feeds.CountAsync());
+        }
+        finally { File.Delete(file); }
     }
 
     [Fact]

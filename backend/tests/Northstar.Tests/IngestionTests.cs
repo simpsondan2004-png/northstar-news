@@ -136,7 +136,7 @@ public class IngestionTests(PgFixture pg)
         using var scope = h.Factory.Services.CreateScope();
         using var client = new HttpClient(wiki);
         var svc = new WikimediaImageService(client, h.Time, new WikimediaThrottle(h.Time),
-            new WikimediaOptions { RequestDelayMs = 0, IsDevelopment = true }, Microsoft.Extensions.Logging.Abstractions.NullLogger<WikimediaImageService>.Instance);
+            new WikimediaOptions { RequestDelayMs = 0, IsDevelopment = true, SearchEnabled = true }, Microsoft.Extensions.Logging.Abstractions.NullLogger<WikimediaImageService>.Instance);
         var db = scope.ServiceProvider.GetRequiredService<NorthstarDbContext>();
         await h.RunAsync(); // story exists (real stub image), then wipe cache to test the service in isolation
         await db.Stories.ExecuteUpdateAsync(u => u.SetProperty(s => s.ImageQueryHash, (string?)null));

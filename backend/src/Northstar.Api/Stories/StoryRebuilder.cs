@@ -23,7 +23,7 @@ public sealed class PlaceMatcherCache
 }
 
 /// <summary>Clusters all articles (first-seen order) and atomically replaces stories, story_articles and story_places.</summary>
-public sealed class StoryRebuilder(NorthstarDbContext db, PlaceMatcherCache matchers, TimeProvider time, ILogger<StoryRebuilder> log)
+public sealed class StoryRebuilder(NorthstarDbContext db, PlaceMatcherCache matchers, WikimediaOptions wiki, TimeProvider time, ILogger<StoryRebuilder> log)
 {
     public async Task<int> RebuildAsync(CancellationToken ct)
     {
@@ -63,7 +63,7 @@ public sealed class StoryRebuilder(NorthstarDbContext db, PlaceMatcherCache matc
             {
                 Id = c.Id, FirstAt = c.First.ToUniversalTime(), LastAt = c.Last.ToUniversalTime(), PublisherCount = c.PublisherCount,
                 Rank = rank++, LeadArticleId = ids[c.Items[0].Url],
-                ImageQueryHash = hash is not null && freshImages.Contains(hash) ? hash : null,
+                ImageQueryHash = wiki.SearchEnabled && hash is not null && freshImages.Contains(hash) ? hash : null,
             };
             for (var i = 0; i < c.Items.Count; i++)
                 story.Articles.Add(new StoryArticle { ArticleId = ids[c.Items[i].Url], Position = i });

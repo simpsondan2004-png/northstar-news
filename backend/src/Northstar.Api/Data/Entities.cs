@@ -7,7 +7,8 @@ public class Feed
     public string Url { get; set; } = "";
     /// <summary>primary | secondary | institutional</summary>
     public string Type { get; set; } = "secondary";
-    public string? Lean { get; set; }
+    /// <summary>Null when the publication is not rated.</summary>
+    public Lean? Lean { get; set; }
     public string? LeanSource { get; set; }
     public bool Enabled { get; set; } = true;
     public bool? LastOk { get; set; }
@@ -30,6 +31,10 @@ public class Article
     public DateTimeOffset RetrievedAt { get; set; }
     /// <summary>Wire service mentioned in feed text (Reuters, Associated Press, AFP, ...).</summary>
     public string? Wire { get; set; }
+    /// <summary>The publisher's own image from the feed (https only, hot-linked, never copied); all three fields move together.</summary>
+    public string? ImageUrl { get; set; }
+    public string? ImageAlt { get; set; }
+    public string? ImageCredit { get; set; }
     public List<HeadlineRevision> Revisions { get; set; } = [];
 }
 

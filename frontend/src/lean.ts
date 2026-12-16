@@ -1,10 +1,10 @@
-import type { LeanCountDto } from './api/types'
+import type { LeanBucket, LeanCountDto } from './api/types'
 
 /** Same order as the server's StoryQueries.LeanOrder. */
-export const LEAN_ORDER = ['Left', 'Centre-left', 'Centre', 'Centre-right', 'Right', 'Unrated'] as const
+export const LEAN_ORDER = ['Left', 'Centre-left', 'Centre', 'Centre-right', 'Right', 'Unrated'] as const satisfies readonly LeanBucket[]
 
-/** CSS class that sets `--lean` for a leaning; unknown values fall back to the Unrated colour. */
-export const leanClass = (lean: string) => `lean-${lean.toLowerCase().replace(/[^a-z]+/g, '-')}`
+/** CSS class that sets `--lean` for a leaning. */
+export const leanClass = (lean: LeanBucket) => `lean-${lean.toLowerCase().replace(/[^a-z]+/g, '-')}`
 
 export function coverageLabel(leans: LeanCountDto[]): string {
   const present = leans.filter((l) => l.publications > 0)

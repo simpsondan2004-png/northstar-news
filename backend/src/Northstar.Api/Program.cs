@@ -157,6 +157,7 @@ builder.Services.AddSingleton(new WikimediaOptions
     BudgetSeconds = builder.Configuration.GetValue("Wikimedia:BudgetSeconds", 120),
     Contact = builder.Configuration["Wikimedia:Contact"] ?? "",
     IsDevelopment = builder.Environment.IsDevelopment(),
+    SearchEnabled = builder.Configuration.GetValue("Wikimedia:SearchEnabled", false),
 });
 builder.Services.AddSingleton<WikimediaThrottle>();
 static SocketsHttpHandler NewHandler() => new()

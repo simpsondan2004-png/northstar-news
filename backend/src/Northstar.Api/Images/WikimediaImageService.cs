@@ -127,11 +127,12 @@ public sealed partial class WikimediaImageService(
         s.Length <= n ? s : s[..(char.IsHighSurrogate(s[n - 1]) ? n - 1 : n)];
 
     /// <summary>
-    /// Takes the top 40 imageless stories by rank, fetches (serially, throttled) those whose query has no fresh cache
+    /// Does nothing unless Wikimedia:SearchEnabled. Takes the top 40 stories with no image (feed or cached) by rank, fetches (serially, throttled) those whose query has no fresh cache
     /// entry, then links every imageless story to a fresh cache entry that has an image. Returns stories linked.
     /// </summary>
     public async Task<int> EnrichAsync(NorthstarDbContext db, CancellationToken ct)
     {
+        if (!options.SearchEnabled) return 0;
         if (!options.Enabled)
         {
             if (throttle.ClaimNoContactWarning())
@@ -151,7 +152,7 @@ public sealed partial class WikimediaImageService(
         var cutoff = now - Ttl;
 
         var pending = (await db.Stories.AsNoTracking()
-                .Where(s => s.ImageQueryHash == null)
+                .Where(s => s.ImageQueryHash == null && !s.Articles.Any(a => a.Article.ImageUrl != null))
                 .OrderBy(s => s.Rank)
                 .Select(s => new { s.Id, Title = s.Articles.Where(a => a.Position == 0).Select(a => a.Article.Title).FirstOrDefault() })
                 .ToListAsync(ct))

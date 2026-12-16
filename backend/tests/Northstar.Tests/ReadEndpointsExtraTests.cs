@@ -237,7 +237,7 @@ public class ReadEndpointsExtraTests(PgFixture pg)
     // ---- detail ----
 
     [Fact]
-    public async Task Detail_LeanBucketing_CountsPublishersOnce_AndNullOrEmptyIsUnrated()
+    public async Task Detail_LeanBucketing_CountsPublishersOnce_AndNullIsUnrated()
     {
         var (h, exp, input) = await SeedAsync();
         using var client = h.Factory.CreateClient();
@@ -253,7 +253,7 @@ public class ReadEndpointsExtraTests(PgFixture pg)
         await h.QueryAsync(async db =>
         {
             foreach (var f in await db.Feeds.Where(f => pubs.Contains(f.Name)).ToListAsync())
-                f.Lean = f.Name == dup || f.Name == others[0] ? "Left" : f.Name == others[1] ? "" : null;
+                f.Lean = f.Name == dup || f.Name == others[0] ? Lean.Left : null;
             await db.SaveChangesAsync();
             return 0;
         });
@@ -280,7 +280,7 @@ public class ReadEndpointsExtraTests(PgFixture pg)
         await h.QueryAsync(async db =>
         {
             foreach (var f in await db.Feeds.Where(f => pubs.Contains(f.Name)).ToListAsync())
-                f.Lean = f.Name == pubs[0] ? "Left" : f.Name == pubs[1] ? "Centre" : null;
+                f.Lean = f.Name == pubs[0] ? Lean.Left : f.Name == pubs[1] ? Lean.CentreLeft : null;
             await db.SaveChangesAsync();
             return 0;
         });
@@ -289,7 +289,7 @@ public class ReadEndpointsExtraTests(PgFixture pg)
         var card = list.GetProperty("items").EnumerateArray().First(e => e.GetProperty("id").GetString() == Id(c));
         var cardLeans = card.GetProperty("leans").EnumerateArray()
             .Select(l => (l.GetProperty("lean").GetString()!, l.GetProperty("publications").GetInt32())).ToList();
-        Assert.Equal(new[] { ("Left", 1), ("Centre", 1), ("Unrated", 2) }, cardLeans);
+        Assert.Equal(new[] { ("Left", 1), ("Centre-left", 1), ("Unrated", 2) }, cardLeans);
 
         var detail = await GetJsonAsync(client, $"/api/stories/{Id(c)}");
         var detailLeans = detail.GetProperty("leans").EnumerateArray()

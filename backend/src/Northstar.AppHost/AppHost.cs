@@ -5,7 +5,9 @@ var builder = DistributedApplication.CreateBuilder(args);
 var postgres = builder.AddPostgres("postgres")
     .WithImageTag("17")
     .WithDataVolume("northstar-aspire-pgdata")
-    .WithLifetime(ContainerLifetime.Persistent);
+    .WithLifetime(ContainerLifetime.Persistent)
+    // Database browser, preconfigured with this server's connection. Its URL is in the dashboard.
+    .WithDbGate();
 
 // Injected as ConnectionStrings__northstar; configuration keys are case-insensitive, so it overrides
 // ConnectionStrings:Northstar from appsettings.Development.json. The API migrates and seeds on startup.

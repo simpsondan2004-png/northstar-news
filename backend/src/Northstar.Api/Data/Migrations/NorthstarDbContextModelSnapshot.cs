@@ -368,6 +368,18 @@ namespace Northstar.Api.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("feed_id");
 
+                    b.Property<string>("ImageAlt")
+                        .HasColumnType("text")
+                        .HasColumnName("image_alt");
+
+                    b.Property<string>("ImageCredit")
+                        .HasColumnType("text")
+                        .HasColumnName("image_credit");
+
+                    b.Property<string>("ImageUrl")
+                        .HasColumnType("text")
+                        .HasColumnName("image_url");
+
                     b.Property<DateTimeOffset?>("PublishedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("published_at");

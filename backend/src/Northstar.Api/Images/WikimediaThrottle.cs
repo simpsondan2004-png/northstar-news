@@ -23,6 +23,8 @@ public sealed class WikimediaOptions
     public int BudgetSeconds { get; set; } = 120;
     public string Contact { get; set; } = "";
     public bool IsDevelopment { get; set; }
+    /// <summary>Headline search on Commons; off by default (the full-headline query rarely matches and the old cache holds junk).</summary>
+    public bool SearchEnabled { get; set; }
 
     public bool HasContact => !string.IsNullOrWhiteSpace(Contact);
     /// <summary>Enrichment runs only with a contact, or in Development.</summary>

@@ -547,6 +547,25 @@ section {
   font-size: 12px;
 }
 
+/* Feed credit with an artist: the artist truncates first so the publisher stays visible. */
+.card figcaption.credit-split {
+  display: flex;
+  text-overflow: clip;
+}
+
+.card figcaption.credit-split .credit-fixed {
+  flex: none;
+  white-space: pre;
+}
+
+.card figcaption.credit-split .credit-artist {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .card figcaption {
   margin: 0;
   padding: var(--space-1) var(--space-4) 0;
@@ -558,13 +577,6 @@ section {
 }
 
 .card .story-image {
-  height: auto;
-  aspect-ratio: 16 / 9;
-  border-radius: 0;
-  margin: 0;
-}
-
-.card .image-placeholder {
   height: auto;
   aspect-ratio: 16 / 9;
   border-radius: 0;
@@ -596,6 +608,23 @@ section {
 
 .card-lead .coverage-compact .coverage-bar {
   height: 8px;
+}
+
+/* Text-only card (no image, or the image failed): a larger headline, the summary and a top rule in the accent. */
+.card-text {
+  border-top: 3px solid var(--accent);
+}
+
+.card-tile.card-text h3 {
+  font-size: 21px;
+}
+
+.card-text .card-summary {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  overflow: hidden;
 }
 
 .card-row .card-body {
@@ -814,10 +843,6 @@ section {
   border-radius: var(--radius-md);
   margin: var(--space-3) 0 var(--space-4);
   background: var(--surface-alt);
-}
-
-.story-head .image-placeholder {
-  display: none;
 }
 
 .filter-tabs {
@@ -1207,17 +1232,6 @@ button:disabled {
   border-radius: 9px;
   background: var(--surface-alt);
   margin: 0 0 14px;
-}
-
-.image-placeholder {
-  display: grid;
-  place-items: center;
-  height: 120px;
-  margin: 0 0 var(--space-3);
-  border-radius: 9px;
-  background: var(--surface-alt);
-  color: var(--muted);
-  font-size: 13px;
 }
 
 /* ---------- footer ---------- */

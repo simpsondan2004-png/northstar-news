@@ -71,7 +71,7 @@ public sealed class Harness : IAsyncDisposable
     public Func<HttpRequestMessage, Task<HttpResponseMessage>>? WikiOverride;
     public string ConnectionString = "";
 
-    public static async Task<Harness> CreateAsync(PgFixture pg, DateTimeOffset? start = null)
+    public static async Task<Harness> CreateAsync(PgFixture pg, DateTimeOffset? start = null, bool wikiSearch = true)
     {
         var h = new Harness();
         if (start is { } st) h.Time = new FakeTimeProvider(st);
@@ -97,7 +97,7 @@ public sealed class Harness : IAsyncDisposable
                 s.AddSingleton<TimeProvider>(h.Time);
                 s.AddTransient<IStartupFilter, FakeClientIpFilter>();
                 s.AddSingleton(new FeedFetcherOptions { RetryBaseDelay = TimeSpan.Zero });
-                s.AddSingleton(new Northstar.Api.Images.WikimediaOptions { RequestDelayMs = 0, IsDevelopment = true });
+                s.AddSingleton(new Northstar.Api.Images.WikimediaOptions { RequestDelayMs = 0, IsDevelopment = true, SearchEnabled = wikiSearch });
                 s.AddHttpClient<FeedFetcher>().ConfigurePrimaryHttpMessageHandler(() => h.Feeds);
                 s.AddHttpClient<Northstar.Api.Images.WikimediaImageService>().ConfigurePrimaryHttpMessageHandler(() => h.Wiki);
             });

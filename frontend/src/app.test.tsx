@@ -1,10 +1,12 @@
-import { screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
+import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
+import { StoryCard } from './components/StoryCard'
 import { ApiError, CLIENT_HEADER, api } from './api/client'
 import { formatTime } from './lib'
-import { story } from './test/fixtures'
+import { card, story } from './test/fixtures'
 import { renderAt } from './test/render'
 import { server } from './test/setup'
 
@@ -189,5 +191,90 @@ describe('search and geography', () => {
   it('reports an unknown area', async () => {
     renderAt('/geo/999')
     expect(await screen.findByRole('heading', { name: 'Place not found' })).toBeInTheDocument()
+  })
+})
+
+describe('story images', () => {
+  const feedImage = {
+    url: 'https://img.example/p.jpg',
+    source: 'https://www.theguardian.com/world/a-story',
+    title: null,
+    artist: 'Bernat Armangué/AP',
+    license: null,
+    licenseUrl: null,
+    publisher: 'The Guardian',
+  }
+  const withImage = (image: typeof feedImage | typeof story.image, summary = 'A summary.') => ({
+    ...card('ccccccccccc1', 'Card headline'),
+    summary,
+    image,
+  })
+  const renderCard = (s: ReturnType<typeof withImage>, variant: 'lead' | 'tile' | 'row' = 'tile') =>
+    render(
+      <MemoryRouter>
+        <StoryCard story={s} variant={variant} />
+      </MemoryRouter>,
+    )
+
+  it('credits a feed image to the artist via the publisher, linking to the article', async () => {
+    server.use(http.get('*/api/stories/:id', () => HttpResponse.json({ ...story, image: feedImage })))
+    renderAt(`/story/${story.id}`)
+    const caption = (await screen.findByRole('heading', { level: 1 })).parentElement!.querySelector('figcaption')!
+    expect(caption).toHaveTextContent('Photograph: Bernat Armangué/AP, via The Guardian')
+    expect(caption).not.toHaveTextContent(/unknown|wikimedia/i)
+    expect(within(caption).getByRole('link', { name: 'The Guardian' })).toHaveAttribute('href', feedImage.source)
+    // The hero has no alt text, so its link is named after the publisher.
+    expect(screen.getByRole('link', { name: 'View the original article at The Guardian' })).toHaveAttribute(
+      'href',
+      feedImage.source,
+    )
+  })
+
+  it('credits a feed image without an artist to the publisher alone', () => {
+    const { container } = renderCard(withImage({ ...feedImage, artist: null }))
+    const caption = container.querySelector('figcaption')!
+    expect(caption).toHaveTextContent(/^Image: The Guardian$/)
+    expect(caption).not.toHaveTextContent(/unknown|wikimedia/i)
+    expect(within(caption).getByRole('link', { name: 'The Guardian' })).toHaveAttribute('href', feedImage.source)
+  })
+
+  it('keeps the Wikimedia caption for an image with no publisher', () => {
+    const { container } = renderCard(withImage(story.image))
+    const caption = container.querySelector('figcaption')!
+    expect(caption).toHaveTextContent('Photograph: Jane Doe. CC BY-SA 4.0. Wikimedia Commons source')
+    expect(within(caption).getByRole('link', { name: 'CC BY-SA 4.0' })).toBeInTheDocument()
+    expect(within(caption).getByRole('link', { name: 'Wikimedia Commons source' })).toHaveAttribute('href', story.image!.source)
+  })
+
+  it('shows a card without an image as a text card with its summary and no placeholder', () => {
+    const { container } = renderCard(withImage(null, 'The summary text.'))
+    expect(container.querySelector('article')).toHaveClass('card-text')
+    expect(screen.getByText('The summary text.')).toBeInTheDocument()
+    expect(container.querySelector('img, figure')).toBeNull()
+    expect(screen.queryByText(/not available/i)).not.toBeInTheDocument()
+  })
+
+  it('leaves row cards unchanged', () => {
+    const { container } = renderCard(withImage(null), 'row')
+    expect(container.querySelector('article')).not.toHaveClass('card-text')
+    expect(screen.queryByText('A summary.')).not.toBeInTheDocument()
+  })
+
+  it('turns a card whose image fails to load into the text card', () => {
+    const { container } = renderCard(withImage(feedImage))
+    const article = container.querySelector('article')!
+    expect(article).not.toHaveClass('card-text')
+    fireEvent.error(container.querySelector('img')!)
+    expect(article).toHaveClass('card-text')
+    expect(container.querySelector('img, figure')).toBeNull()
+    expect(screen.getByText('A summary.')).toBeInTheDocument()
+  })
+
+  it('removes the story page hero when its image fails to load', async () => {
+    renderAt(`/story/${story.id}`)
+    const img = await screen.findByAltText('Factory')
+    fireEvent.error(img)
+    expect(screen.queryByAltText('Factory')).not.toBeInTheDocument()
+    expect(screen.queryByText(/Photograph:/)).not.toBeInTheDocument()
   })
 })
