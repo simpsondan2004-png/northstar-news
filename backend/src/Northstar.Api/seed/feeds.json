@@ -1,0 +1,10 @@
+[
+  { "name": "BBC News", "url": "https://feeds.bbci.co.uk/news/world/rss.xml", "type": "secondary", "lean": "Centre", "leanSource": "AllSides, December 2026" },
+  { "name": "The Guardian", "url": "https://www.theguardian.com/world/rss", "type": "secondary", "lean": "Left", "leanSource": "AllSides, December 2026" },
+  { "name": "Al Jazeera", "url": "https://www.aljazeera.com/xml/rss/all.xml", "type": "secondary", "lean": "Centre-left", "leanSource": "AllSides, December 2026" },
+  { "name": "NPR", "url": "https://feeds.npr.org/1004/rss.xml", "type": "secondary", "lean": "Centre-left", "leanSource": "AllSides, December 2026" },
+  { "name": "Deutsche Welle", "url": "https://rss.dw.com/rdf/rss-en-world", "type": "secondary", "lean": "Centre", "leanSource": "AllSides, December 2026" },
+  { "name": "France 24", "url": "https://www.france24.com/en/rss", "type": "secondary", "lean": null, "leanSource": null },
+  { "name": "UN News", "url": "https://news.un.org/feed/subscribe/en/news/all/rss.xml", "type": "institutional", "lean": null, "leanSource": null },
+  { "name": "GOV.UK", "url": "https://www.gov.uk/search/news-and-communications.atom", "type": "primary", "lean": null, "leanSource": null }
+]
